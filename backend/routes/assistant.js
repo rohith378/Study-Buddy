@@ -1,30 +1,40 @@
-const router = require('express').Router();
-const Groq = require('groq-sdk');
-const auth = require('../middleware/auth');
-const Note = require('../models/Note');
+const router = require('express').Router()
+const { complete, limit } = require('../ai')
+const auth = require('../middleware/auth')
+const Note = require('../models/Note')
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+router.post('/ask', auth, limit, async (req, res) => {
+  const { question, history = [] } = req.body
+  if (
+    typeof question !== 'string' ||
+    !question.trim() ||
+    question.length > 3000 ||
+    !Array.isArray(history)
+  )
+    return res.status(400).json({ message: 'Question is required' })
 
-router.post('/ask', auth, async (req, res) => {
-  try {
-    const { question, context, history = [] } = req.body;
-    if (!question?.trim()) return res.status(400).json({ message: 'Question is required' });
+  // Fetch user's latest notes for context
+  const notes = await Note.find({ user: req.user.id })
+    .sort('-createdAt')
+    .limit(5)
+    .select('topic subject summary flashcards quiz')
 
-    // Fetch user's latest notes for context
-    const notes = await Note.find({ user: req.user.id })
-      .sort('-createdAt')
-      .limit(5)
-      .select('topic subject summary flashcards quiz');
+  const notesContext =
+    notes.length > 0
+      ? notes
+          .map(
+            (n) =>
+              `Topic: ${n.topic} (${n.subject})\n` +
+              `Key points: ${n.summary?.slice(0, 3).join('. ')}\n` +
+              `Flashcard terms: ${n.flashcards
+                ?.slice(0, 5)
+                .map((f) => f.term)
+                .join(', ')}`,
+          )
+          .join('\n\n')
+      : 'No notes uploaded yet.'
 
-    const notesContext = notes.length > 0
-      ? notes.map(n =>
-          `Topic: ${n.topic} (${n.subject})\n` +
-          `Key points: ${n.summary?.slice(0, 3).join('. ')}\n` +
-          `Flashcard terms: ${n.flashcards?.slice(0, 5).map(f => f.term).join(', ')}`
-        ).join('\n\n')
-      : 'No notes uploaded yet.';
-
-    const systemPrompt = `You are Study Buddy AI, a helpful and friendly study assistant for engineering students.
+  const systemPrompt = `You are Study Buddy AI, a helpful and friendly study assistant for engineering students.
 
 You have access to the student's uploaded notes:
 ${notesContext}
@@ -38,25 +48,15 @@ Guidelines:
 - Use simple language suitable for students
 - Never make up facts`
 
-    const messages = [
-      { role: 'system', content: systemPrompt },
-      ...history.slice(-6),
-      { role: 'user', content: question }
-    ]
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    ...history
+      .slice(-6)
+      .filter((m) => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
+      .map(({ role, content }) => ({ role, content: content.slice(0, 3000) })),
+    { role: 'user', content: question },
+  ]
 
-    const completion = await groq.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
-      messages,
-      temperature: 0.5,
-      max_tokens: 500,
-    })
-
-    const answer = completion.choices[0].message.content.trim()
-    res.json({ answer })
-  } catch (err) {
-    console.error('Assistant error:', err.message)
-    res.status(500).json({ message: 'Failed to get answer', error: err.message })
-  }
-});
-
-module.exports = router;
+  res.json({ answer: await complete(messages) })
+})
+module.exports = router

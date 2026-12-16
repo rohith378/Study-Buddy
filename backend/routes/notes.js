@@ -1,129 +1,80 @@
-const router = require('express').Router();
-const Groq = require('groq-sdk');
-const multer = require('multer');
-const auth = require('../middleware/auth');
-const Note = require('../models/Note');
-
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-
-// Multer — store PDF in memory
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024 },
-});
-
-// Helper: call Groq and parse JSON
-async function generateWithGroq(text) {
-  const prompt = `You are a study assistant. Given the following notes, return ONLY valid JSON (no markdown, no extra text) with this structure:
-{
-  "topic": "<short topic name, 2-4 words>",
-  "summary": ["point 1", "point 2", "point 3", "point 4", "point 5"],
-  "quiz": [
-    {"question": "...", "options": ["A. ...", "B. ...", "C. ...", "D. ..."], "correct": 0},
-    {"question": "...", "options": ["A. ...", "B. ...", "C. ...", "D. ..."], "correct": 2},
-    {"question": "...", "options": ["A. ...", "B. ...", "C. ...", "D. ..."], "correct": 1},
-    {"question": "...", "options": ["A. ...", "B. ...", "C. ...", "D. ..."], "correct": 3},
-    {"question": "...", "options": ["A. ...", "B. ...", "C. ...", "D. ..."], "correct": 0}
-  ],
-  "flashcards": [
-    {"term": "...", "definition": "..."},
-    {"term": "...", "definition": "..."},
-    {"term": "...", "definition": "..."},
-    {"term": "...", "definition": "..."},
-    {"term": "...", "definition": "..."}
-  ]
-}
-
-Notes:
-${text.slice(0, 6000)}`;
-
-  const completion = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
-    messages: [{ role: 'user', content: prompt }],
-    temperature: 0.3,
-  });
-
-  const raw = completion.choices[0].message.content.replace(/```json|```/g, '').trim();
-  return JSON.parse(raw);
-}
-
-// POST /api/notes/generate — paste text
-router.post('/generate', auth, async (req, res) => {
+const router = require('express').Router()
+const multer = require('multer')
+const Note = require('../models/Note')
+const { generate, limit, fail } = require('../ai')
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } })
+async function extract(buffer) {
+  const { PDFParse } = require('pdf-parse')
+  const parser = new PDFParse({ data: buffer })
   try {
-    const { text, subject = 'General' } = req.body;
-    if (!text?.trim()) return res.status(400).json({ message: 'Notes text is required' });
-    const parsed = await generateWithGroq(text);
-    const note = await Note.create({
-      user: req.user.id,
-      topic: parsed.topic || 'My Notes',
-      subject,
-      rawText: text,
-      summary: parsed.summary || [],
-      quiz: parsed.quiz || [],
-      flashcards: parsed.flashcards || [],
-    });
-    res.status(201).json(note);
-  } catch (err) {
-    console.error('Generate error:', err.message);
-    res.status(500).json({ message: 'Generation failed', error: err.message });
+    return (await parser.getText({ pageJoiner: '' })).text.trim()
+  } catch {
+    fail('Cannot read the PDF. Try an unlocked text PDF or paste the text.')
+  } finally {
+    await parser.destroy()
   }
-});
-
-// POST /api/notes/upload-pdf — PDF file upload
-router.post('/upload-pdf', auth, upload.single('pdf'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ message: 'No PDF file uploaded' });
-
-    console.log('PDF received:', req.file.originalname, req.file.size, 'bytes');
-
-    // Dynamically require pdf-parse to avoid startup crash
-    const pdfParse = require('pdf-parse');
-    const pdfData = await pdfParse(req.file.buffer);
-    const text = pdfData.text?.trim();
-
-    console.log('Extracted text length:', text?.length);
-
-    if (!text || text.length < 30) {
-      return res.status(400).json({ message: 'Could not extract text from this PDF. Try pasting the text manually instead.' });
-    }
-
-    const subject = req.body.subject || 'General';
-    const parsed = await generateWithGroq(text);
-
-    const note = await Note.create({
-      user: req.user.id,
-      topic: parsed.topic || req.file.originalname.replace('.pdf', ''),
-      subject,
-      rawText: text,
-      summary: parsed.summary || [],
-      quiz: parsed.quiz || [],
-      flashcards: parsed.flashcards || [],
-    });
-
-    res.status(201).json(note);
-  } catch (err) {
-    console.error('PDF upload error:', err.message);
-    res.status(500).json({ message: 'PDF processing failed', error: err.message });
-  }
-});
-
-// GET /api/notes
-router.get('/', auth, async (req, res) => {
-  const notes = await Note.find({ user: req.user.id }).sort('-createdAt').select('-rawText');
-  res.json(notes);
-});
-
-// GET /api/notes/:id
-router.get('/:id', auth, async (req, res) => {
-  const note = await Note.findOne({ _id: req.params.id, user: req.user.id });
-  if (!note) return res.status(404).json({ message: 'Note not found' });
-  res.json(note);
-});
-
-// DELETE /api/notes/:id
-router.delete('/:id', auth, async (req, res) => {
-  await Note.findOneAndDelete({ _id: req.params.id, user: req.user.id });
-  res.json({ message: 'Deleted' });
-});
-
-module.exports = router;
+}
+router.use(require('../middleware/auth'))
+router.param('id', (req, res, next, id) => {
+  if (!/^[a-f0-9]{24}$/i.test(id)) return res.status(400).json({ message: 'Invalid topic ID.' })
+  req.filter = { _id: id, user: req.user.id }
+  next()
+})
+async function create(req, res) {
+  const { subject = 'General', text } = req.body
+  if (typeof subject !== 'string' || subject.length > 100) fail('Invalid subject.')
+  const content = await generate(text, null, res)
+  const note = await Note.create({ ...content, subject, user: req.user.id, rawText: text })
+  res.status(201).json(note)
+}
+router.post('/generate', limit, create)
+router.post('/upload-pdf', limit, upload.single('pdf'), async (req, res) => {
+  if (!req.file || req.file.buffer.subarray(0, 5).toString() !== '%PDF-') fail('Select a PDF.')
+  req.body.text = await extract(req.file.buffer)
+  if (req.body.text.length < 30) fail('Too little readable text. Try pasting the text.')
+  await create(req, res)
+})
+router.get('/', async (req, res) =>
+  res.json(await Note.find({ user: req.user.id }).sort('-createdAt').select('-rawText')),
+)
+router.get('/:id', async (req, res) => {
+  const note = await Note.findOne(req.filter)
+  if (!note) fail('Topic not found.', 404)
+  res.json(note)
+})
+router.delete('/:id', async (req, res) => {
+  if (!(await Note.findOneAndDelete(req.filter))) fail('Topic not found.', 404)
+  res.json({ message: 'Deleted' })
+})
+router.post('/:id/attempts', async (req, res) => {
+  const note = await Note.findOne(req.filter)
+  if (!note) fail('Topic not found.', 404)
+  const { answers } = req.body
+  if (
+    !Array.isArray(answers) ||
+    !answers.length ||
+    answers.length !== note.quiz.length ||
+    answers.some((a) => ![0, 1, 2, 3].includes(a))
+  )
+    fail('Answer every question.')
+  const score = answers.filter((a, i) => a === note.quiz[i].correct).length
+  const attempt = { score, total: answers.length, at: new Date() }
+  await Note.updateOne(req.filter, { $push: { attempts: { $each: [attempt], $slice: -100 } } })
+  res.json(attempt)
+})
+router.put('/:id/cards', async (req, res) => {
+  const { index, mastered } = req.body
+  if (!Number.isInteger(index) || index < 0 || typeof mastered !== 'boolean') fail('Invalid review.')
+  const result = await Note.updateOne(
+    { ...req.filter, ['flashcards.' + index]: { $exists: true } },
+    {
+      [mastered ? '$addToSet' : '$pull']: { mastered: index },
+      $push: { reviews: { $each: [new Date()], $slice: -365 } },
+      $set: { ['nextReview.' + index]: new Date(Date.now() + (mastered ? 7 : 1) * 86400000) },
+    },
+  )
+  if (!result.matchedCount) fail('Card not found.', 404)
+  res.json({ index, mastered })
+})
+module.exports = router
+module.exports.extract = extract

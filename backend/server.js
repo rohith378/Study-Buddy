@@ -1,37 +1,56 @@
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
-const mongoose = require('mongoose');
-
-const authRoutes      = require('./routes/auth');
-const notesRoutes     = require('./routes/notes');
-const qnaRoutes       = require('./routes/qna');
-const remindersRoutes = require('./routes/reminders');
-const assistantRoutes = require('./routes/assistant');
-
-const app = express();
-
-app.use(cors({
-  origin: process.env.FRONTEND_URL || '*',
-  credentials: true,
-}));
-app.use(express.json({ limit: '20mb' }));
-app.use(express.urlencoded({ extended: true, limit: '20mb' }));
-
-app.use('/api/auth',      authRoutes);
-app.use('/api/notes',     notesRoutes);
-app.use('/api/qna',       qnaRoutes);
-app.use('/api/reminders', remindersRoutes);
-app.use('/api/assistant', assistantRoutes);
-
-app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
-app.use((req, res, next) => { res.setTimeout(120000); next(); });
-
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => {
-    const server = app.listen(process.env.PORT || 5000, () =>
-      console.log(`Server running on port ${process.env.PORT || 5000}`)
-    );
-    server.timeout = 120000;
-  })
-  .catch(err => { console.error(err); process.exit(1); });
+require('dotenv').config()
+require('express-async-errors')
+const express = require('express')
+const mongoose = require('mongoose')
+const app = express()
+const { rateLimit } = require('express-rate-limit')
+const { tick } = require('./reminders')
+app.disable('x-powered-by')
+if (process.env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS))
+app.use(require('cors')({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' }))
+app.use(express.json({ limit: '1mb' }))
+app.use(
+  '/api/auth',
+  rateLimit({
+    windowMs: 60000,
+    limit: 30,
+    message: { message: 'Please wait a minute before trying again.' },
+  }),
+)
+for (const name of ['auth', 'notes', 'qna', 'assistant', 'reminders'])
+  app.use('/api/' + name, require('./routes/' + name))
+app.get('/api/health', (_, res) => res.json({ status: 'ok' }))
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err)
+  if (err.code === 'LIMIT_FILE_SIZE')
+    return res.status(413).json({ message: 'Select a PDF under 20 MB.' })
+  const status = err.publicStatus || err.status || 500
+  if (status >= 500) console.error(req.method, req.path, status, err.name)
+  res
+    .status(status)
+    .json({
+      message: err.publicStatus
+        ? err.message
+        : status === 413
+          ? 'Document too large.'
+          : status === 400
+            ? 'Invalid request.'
+            : 'Request failed. Please try again.',
+    })
+})
+if (require.main === module) {
+  if (!process.env.MONGO_URI || !process.env.JWT_SECRET)
+    throw Error('Set MONGO_URI and JWT_SECRET in backend/.env')
+  mongoose
+    .connect(process.env.MONGO_URI)
+    .then(() => {
+      app.listen(process.env.PORT || 5000, () => console.log('Study Buddy API ready'))
+      tick()
+      setInterval(tick, 60000).unref()
+    })
+    .catch(() => {
+      console.error('Cannot connect to MongoDB. Check MONGO_URI and database access.')
+      process.exit(1)
+    })
+}
+module.exports = app

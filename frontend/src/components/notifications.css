@@ -1,0 +1,126 @@
+.sb-confirm {
+  width: min(400px, calc(100vw - 32px));
+  max-width: none;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  color: #1d213b;
+  background: white;
+  box-shadow: 0 24px 80px #17153238;
+}
+.sb-confirm::backdrop {
+  background: rgb(22 19 53 / 44%);
+  backdrop-filter: blur(3px);
+}
+.sb-confirm > div {
+  padding: clamp(20px, 6vw, 28px);
+}
+.sb-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  color: #be2542;
+  background: #fff0f2;
+}
+.sb-confirm h2 {
+  margin: 16px 0 7px;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+}
+.sb-confirm p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #60657d;
+  overflow-wrap: anywhere;
+}
+.sb-confirm strong {
+  color: #292b45;
+}
+.sb-confirm p[role='alert'] {
+  margin-top: 12px;
+  color: #a31935;
+  background: #fff1f3;
+  padding: 10px;
+  border-radius: 10px;
+}
+.sb-confirm footer {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 10px;
+  margin-top: 24px;
+}
+.sb-confirm footer button {
+  min-height: 46px;
+  padding: 8px;
+  border: 1px solid #dddfea;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.sb-confirm footer button:first-child:hover {
+  background: #f5f5fc;
+}
+.sb-confirm footer button:last-child {
+  background: #c32743;
+  color: white;
+  border-color: transparent;
+}
+.sb-confirm footer button:last-child:hover {
+  background: #aa1d38;
+}
+.sb-toast {
+  position: fixed;
+  z-index: 100;
+  top: max(18px, env(safe-area-inset-top));
+  right: 16px;
+  width: min(365px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  box-shadow: 0 10px 35px #25234b24;
+  border: 1px solid #ebeaf4;
+  border-radius: 16px;
+  padding: 13px 12px 13px 16px;
+  color: #bc2243;
+}
+.sb-toast.sb-success {
+  color: #09775c;
+}
+.sb-toast span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #21243d;
+  font-weight: 550;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.sb-toast button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #686d83;
+}
+.sb-toast button:hover {
+  background: #f2f3f9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sb-toast,
+  .sb-confirm[open] {
+    animation: sb-notify-in 0.18s ease-out;
+  }
+  @keyframes sb-notify-in {
+    from {
+      opacity: 0;
+      transform: translateY(-7px);
+    }
+  }
+}

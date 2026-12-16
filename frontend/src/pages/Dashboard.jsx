@@ -1,145 +1,187 @@
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowUpRight,
+  BookOpen,
+  Layers,
+  Target,
+  Flame,
+  Plus,
+  GraduationCap,
+  ArrowRight,
+  FileText,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { useState, useEffect } from 'react'
+import LoadError from '../components/LoadError'
 import api from '../utils/api'
+import { metrics } from '../utils/metrics.mjs'
 
-const iconColors = ['#534AB7', '#0F6E56', '#854F0B', '#1D4ED8', '#7C3AED']
-const iconBgs    = ['bg-primary-50', 'bg-emerald-50', 'bg-amber-50', 'bg-blue-50', 'bg-purple-50']
-const bars       = ['bg-primary-600', 'bg-emerald-500', 'bg-amber-500', 'bg-blue-500', 'bg-purple-500']
-
-function timeAgo(dateStr) {
-  const diff = Date.now() - new Date(dateStr)
-  const mins = Math.floor(diff / 60000)
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  const days = Math.floor(hrs / 24)
-  if (days === 1) return 'Yesterday'
-  return `${days} days ago`
-}
-
-export default function Dashboard() {
+export default function Dashboard({ progress = false }) {
   const { user } = useAuth()
-  const navigate = useNavigate()
-  const first = user?.name?.split(' ')[0] || 'there'
-  const [notes, setNotes] = useState([])
-  const [loading, setLoading] = useState(true)
-
+  const [notes, set] = useState(null)
   useEffect(() => {
-    api.get('/notes')
-      .then(r => setNotes(r.data))
-      .catch(() => setNotes([]))
-      .finally(() => setLoading(false))
+    api
+      .get('/notes')
+      .then((r) => set(r.data))
+      .catch(() => set(false))
   }, [])
-
-  const totalCards = notes.reduce((acc, n) => acc + (n.flashcards?.length || 0), 0)
-  const avgQuiz = notes.length ? Math.round(notes.reduce((a, n) => a + (n.quizScore || 0), 0) / notes.length) : 0
-
-  const stats = [
-    { val: notes.length.toString(), label: 'Topics studied',  delta: 'Total uploads',      color: 'text-primary-600' },
-    { val: avgQuiz ? `${avgQuiz}%` : '—',  label: 'Quiz average',    delta: 'Across all topics',  color: 'text-emerald-600' },
-    { val: totalCards.toString(),   label: 'Flashcards made', delta: 'Ready to review',    color: 'text-primary-600' },
-    { val: '—',                     label: 'Day streak',      delta: 'Keep studying!',     color: 'text-amber-600'   },
-  ]
-
+  if (notes === false) return <LoadError />
+  if (!notes) return <div className="p-6">Loading your workspace…</div>
+  const { average, mastered, cards, streak, week, attempts } = metrics(notes)
+  const today = new Date()
+  const first = user.name?.split(' ')[0] || 'there'
   return (
-    <div className="p-6 page-enter">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+    <div className="home p-4 md:p-7 lg:p-9">
+      <header className="flex flex-wrap justify-between items-center gap-4 mb-7">
         <div>
-          <h1 className="font-display text-xl font-semibold">Good morning, {first} 👋</h1>
-          <p className="text-sm text-gray-400 mt-0.5">
-            {notes.length === 0 ? 'Upload your first notes to get started.' : `You have ${notes.length} topic${notes.length > 1 ? 's' : ''} saved.`}
+          <p className="eyebrow">
+            {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
+          <h1>{progress ? 'Your progress' : 'Welcome back, ' + first}</h1>
         </div>
-        <button onClick={() => navigate('/upload')}
-          className="px-4 py-2 bg-primary-600 hover:bg-primary-800 text-white text-sm font-medium rounded-lg transition-colors">
-          + New notes
-        </button>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-4 gap-3 mb-6">
-        {stats.map(s => (
-          <div key={s.label} className="bg-white rounded-xl border border-gray-100 p-4">
-            <p className={`text-2xl font-semibold ${s.color}`}>{s.val}</p>
-            <p className="text-xs text-gray-400 mt-0.5">{s.label}</p>
-            <p className="text-xs text-gray-400 mt-2">{s.delta}</p>
+        <Link className="action" to="/upload">
+          <Plus size={18} />
+          New notes
+        </Link>
+      </header>
+      {!progress && (
+        <section className="hero">
+          <div className="relative z-10">
+            <p className="eyebrow">{notes.length ? 'Recently added' : 'Start here'}</p>
+            <h2>{notes[0]?.topic || 'Build your first study set'}</h2>
+            <p>
+              {notes.length
+                ? notes[0].subject +
+                  ' · ' +
+                  notes[0].quiz.length +
+                  (notes[0].quiz.length === 1 ? ' question' : ' questions') +
+                  ' · ' +
+                  notes[0].flashcards.length +
+                  (notes[0].flashcards.length === 1 ? ' flashcard' : ' flashcards')
+                : 'Upload a PDF or paste notes to create a summary, quiz and flashcards.'}
+            </p>
+            <Link className="action" to={notes.length ? '/summary/' + notes[0]._id : '/upload'}>
+              {notes.length ? 'Review topic' : 'Add your notes'} <ArrowRight size={17} />
+            </Link>
+          </div>
+          <div className="art" aria-hidden="true">
+            <div />
+            <div />
+            <div>
+              <BookOpen size={60} strokeWidth={1.6} />
+            </div>
+          </div>
+        </section>
+      )}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 my-6">
+        {[
+          [BookOpen, 'Topics', notes.length],
+          [Target, 'Quiz average', average],
+          [Layers, 'Cards mastered', mastered + ' / ' + cards],
+          [Flame, 'Study streak', streak + ' ' + (streak === 1 ? 'day' : 'days')],
+        ].map(([Icon, label, value], i) => (
+          <div className={'panel metric shade' + i} key={label}>
+            <span>
+              <Icon size={18} />
+            </span>
+            <p>{label}</p>
+            <strong>{value}</strong>
           </div>
         ))}
       </div>
-
-      {/* Empty state */}
-      {!loading && notes.length === 0 && (
-        <div className="bg-white border border-dashed border-gray-200 rounded-2xl p-12 text-center">
-          <div className="w-14 h-14 bg-primary-50 rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl">📚</div>
-          <h2 className="font-display text-lg font-semibold mb-2">No notes yet</h2>
-          <p className="text-sm text-gray-400 mb-5">Upload your first study notes and AI will generate a summary, quiz, and flashcards for you.</p>
-          <button onClick={() => navigate('/upload')}
-            className="px-5 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-800 transition-colors">
-            ⚡ Upload first notes
-          </button>
-        </div>
-      )}
-
-      {/* Notes grid */}
-      {notes.length > 0 && (
-        <div className="grid grid-cols-2 gap-4">
-          {/* Recent topics */}
-          <div>
-            <p className="text-[10px] uppercase tracking-widest text-gray-400 mb-3">Recent topics</p>
-            <div className="space-y-2">
-              {notes.slice(0, 4).map((n, i) => (
-                <div key={n._id} onClick={() => navigate(`/summary/${n._id}`)}
-                  className="bg-white border border-gray-100 rounded-xl p-4 cursor-pointer hover:shadow-sm transition-shadow">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className={`w-8 h-8 rounded-lg ${iconBgs[i % iconBgs.length]} flex items-center justify-center flex-shrink-0`}>
-                      <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
-                        <path d="M3 4h10M3 7h7M3 10h9" stroke={iconColors[i % iconColors.length]} strokeWidth="1.2" strokeLinecap="round"/>
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">{n.topic}</p>
-                      <p className="text-xs text-gray-400">{n.subject} · {timeAgo(n.createdAt)}</p>
-                    </div>
-                  </div>
-                  <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
-                    <div className={`h-full ${bars[i % bars.length]} rounded-full pbar-fill`} style={{ width: `${n.flashcards?.length ? 100 : 50}%` }} />
-                  </div>
-                  <p className="text-xs text-gray-400 mt-1 text-right">{n.summary?.length || 0} key points · {n.quiz?.length || 0} questions</p>
+      <div className="grid lg:grid-cols-[minmax(0,1.45fr)_minmax(265px,1fr)] gap-5 items-start">
+        <section className="panel">
+          <div className="flex justify-between items-center gap-2">
+            <h2>{progress ? 'Quiz history' : 'Recent topics'}</h2>
+            <Link className="text-sm text-primary-600" to={progress ? '/quiz' : '/search'}>
+              {progress ? 'Practice' : 'View all'}
+            </Link>
+          </div>
+          {progress ? (
+            <>
+              {!attempts.length && (
+                <p className="muted mt-5">Complete a quiz to record your first score.</p>
+              )}
+              {attempts.slice(0, 20).map((a, i) => (
+                <Link key={i} to={'/quiz/' + a.id} className="row">
+                  <span className="flex-1">
+                    {a.topic}
+                    <small>{new Date(a.at).toLocaleString()}</small>
+                  </span>
+                  <strong>
+                    {a.score}/{a.total}
+                  </strong>
+                </Link>
+              ))}
+            </>
+          ) : (
+            <>
+              {!notes.length && (
+                <div className="py-9 text-center">
+                  <FileText className="mx-auto text-primary-400 mb-3" />
+                  <p className="muted">Your saved study sets will appear here.</p>
+                </div>
+              )}
+              {notes.slice(0, 6).map((n) => (
+                <Link key={n._id} className="row" to={'/summary/' + n._id}>
+                  <span className="tile">
+                    <FileText size={19} />
+                  </span>
+                  <span className="flex-1">
+                    {n.topic}
+                    <small>
+                      {n.subject} · {n.mastered?.length || 0} of {n.flashcards.length} cards mastered
+                    </small>
+                  </span>
+                  <ArrowUpRight size={17} />
+                </Link>
+              ))}
+            </>
+          )}
+        </section>
+        <div className="space-y-4">
+          <section className="panel">
+            <h2>Study activity</h2>
+            <p className="muted">Quiz attempts and card reviews</p>
+            <div className="flex justify-between gap-2 mt-4">
+              {week.map((d) => (
+                <div className="bar" key={d.date} title={d.date}>
+                  <span>{d.count}</span>
+                  <i style={{ height: 4 + (65 * d.count) / Math.max(1, ...week.map((x) => x.count)) }} />
+                  {d.day}
                 </div>
               ))}
             </div>
-          </div>
-
-          {/* Right column */}
-          <div>
-            <p className="text-[10px] uppercase tracking-widest text-gray-400 mb-3">Quick actions</p>
-            <div className="space-y-2">
-              {notes.slice(0, 3).map((n, i) => (
-                <div key={n._id} className="bg-white border border-gray-100 rounded-xl p-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium">{n.topic}</p>
-                    <p className="text-xs text-gray-400 mt-0.5">{n.quiz?.length || 0} questions · {n.flashcards?.length || 0} cards</p>
-                  </div>
-                  <button onClick={() => navigate(`/quiz/${n._id}`)}
-                    className="text-xs font-medium px-3 py-1 rounded-full bg-primary-50 text-primary-800 hover:bg-primary-100 transition-colors">
-                    Take quiz
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 bg-primary-50 rounded-xl p-4">
-              <p className="text-sm font-medium text-primary-800 mb-1">Quick upload</p>
-              <p className="text-xs text-primary-600 mb-3">Paste notes and get a quiz in seconds</p>
-              <button onClick={() => navigate('/upload')}
-                className="text-xs px-3 py-1.5 bg-primary-600 text-white rounded-lg hover:bg-primary-800 transition-colors">
-                Upload notes →
-              </button>
-            </div>
-          </div>
+          </section>
+          <Link className="panel flex gap-3 items-center" to={progress ? '/flashcards' : '/exam-prep'}>
+            <GraduationCap className="text-primary-600 shrink-0" />
+            <span className="flex-1 font-semibold">
+              {progress ? 'Review flashcards' : 'Exam Prep'}
+              <small>{progress ? 'Practice your saved cards' : 'Get 2, 5 and 10 mark answers'}</small>
+            </span>
+            <ArrowRight size={17} />
+          </Link>
         </div>
+      </div>
+      {progress && (
+        <section className="panel mt-5">
+          <h2>Flashcard mastery</h2>
+          {notes.map((n) => (
+            <Link key={n._id} className="row flex-wrap" to={'/flashcards/' + n._id}>
+              <span className="flex-1">{n.topic}</span>
+              <progress
+                className="accent-indigo-600 w-1/3"
+                value={n.mastered?.length || 0}
+                max={n.flashcards.length || 1}
+              />
+              {n.mastered?.length || 0}/{n.flashcards.length}
+            </Link>
+          ))}
+          <p className="muted mt-4">
+            Streaks count consecutive local study days ending today or yesterday. Removing a topic
+            removes its history.
+          </p>
+        </section>
       )}
     </div>
   )
