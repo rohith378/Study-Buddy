@@ -6,8 +6,8 @@
   padding: 0;
   border: 0;
   border-radius: 22px;
-  color: #1d213b;
-  background: white;
+  color: var(--ink);
+  background: var(--paper);
   box-shadow: 0 24px 80px #17153238;
 }
 .sb-confirm::backdrop {
@@ -35,11 +35,11 @@
 .sb-confirm p {
   font-size: 14px;
   line-height: 1.65;
-  color: #60657d;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .sb-confirm strong {
-  color: #292b45;
+  color: var(--ink);
 }
 .sb-confirm p[role='alert'] {
   margin-top: 12px;
@@ -57,13 +57,13 @@
 .sb-confirm footer button {
   min-height: 46px;
   padding: 8px;
-  border: 1px solid #dddfea;
+  border: 1px solid var(--line);
   border-radius: 12px;
   font-size: 14px;
   font-weight: 650;
 }
 .sb-confirm footer button:first-child:hover {
-  background: #f5f5fc;
+  background: var(--pale);
 }
 .sb-confirm footer button:last-child {
   background: #c32743;
@@ -82,21 +82,21 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  background: white;
+  background: var(--paper);
   box-shadow: 0 10px 35px #25234b24;
-  border: 1px solid #ebeaf4;
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 13px 12px 13px 16px;
   color: #bc2243;
 }
 .sb-toast.sb-success {
-  color: #09775c;
+  color: var(--accent);
 }
 .sb-toast span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  color: #21243d;
+  color: var(--ink);
   font-weight: 550;
   line-height: 1.5;
   font-size: 14px;
@@ -107,10 +107,10 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  color: #686d83;
+  color: var(--muted);
 }
 .sb-toast button:hover {
-  background: #f2f3f9;
+  background: var(--pale);
 }
 @media (prefers-reduced-motion: no-preference) {
   .sb-toast,

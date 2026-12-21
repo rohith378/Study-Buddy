@@ -20,7 +20,13 @@ export function metrics(notes, now = new Date()) {
       date = d.toDateString()
     return { date, count: count.get(date) || 0, day: d.toLocaleDateString('en', { weekday: 'short' }) }
   })
+  const start = 11 * 7 + ((now.getDay() + 6) % 7)
+  const activity = Array.from({ length: 84 }, (_, i) => {
+    const date = ago(start - i).toDateString()
+    return { date, count: count.get(date) || 0, future: i > start }
+  })
   return {
+    activity,
     attempts,
     average,
     week,

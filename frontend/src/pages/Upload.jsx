@@ -1,3 +1,4 @@
+import { useLibrary } from '../context/Library'
 import { useNotifications } from '../components/Notifications'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -8,6 +9,7 @@ const subjects = ['Biology', 'Physics', 'Chemistry', 'Maths', 'Computer Science'
 import { extractTextFromPDF } from '../utils/pdf'
 
 export default function Upload() {
+  const { add } = useLibrary()
   const { notify } = useNotifications()
   const [notes, setNotes] = useState('')
   const [subject, setSubject] = useState('Computer Science')
@@ -29,6 +31,7 @@ export default function Upload() {
   }
 
   const handleFile = async (file) => {
+    if (loading || extracting) return
     if (file?.size > 20 * 1024 * 1024) return notify('Select a PDF up to 20 MB.')
     if (!file || file.type !== 'application/pdf') {
       notify('Please upload a PDF file.')
@@ -61,7 +64,7 @@ export default function Upload() {
     setDragOver(false)
     handleFile(e.dataTransfer.files[0])
   }
-  const onFileInput = (e) => handleFile(e.target.files[0])
+  const onFileInput = (e) => e.target.files.length && handleFile(e.target.files[0])
   const removePdf = () => {
     setPdfFile(null)
     setNotes('')
@@ -75,6 +78,7 @@ export default function Upload() {
     try {
       const { data } = await api.post('/notes/generate', { text: notes, subject })
       clearInterval(t)
+      add(data)
       notify('Study set created.', 'success')
       navigate(`/summary/${data._id}`)
     } catch (err) {
@@ -90,7 +94,7 @@ export default function Upload() {
       <div className="mb-6">
         <h1 className="font-display text-xl font-semibold">Upload notes</h1>
         <p className="text-sm text-gray-400 mt-1">
-          Upload a PDF or paste your notes — AI will generate a summary, quiz, and flashcards.
+          Upload a PDF or paste your notes to create a book with AI.
         </p>
       </div>
 
@@ -106,7 +110,7 @@ export default function Upload() {
           className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 text-center mb-4 cursor-pointer transition-colors
             ${dragOver ? 'border-primary-400 bg-primary-50' : 'border-gray-200 bg-gray-50 hover:bg-gray-100'}`}
         >
-          <input type="file" accept=".pdf" className="hidden" onChange={onFileInput} />
+          <input type="file" accept=".pdf" className="sr-only" onChange={onFileInput} />
           <div className="w-11 h-11 bg-primary-50 rounded-xl flex items-center justify-center mx-auto mb-3">
             {extracting ? (
               <span className="w-5 h-5 border-2 border-primary-200 border-t-primary-600 rounded-full animate-spin" />
@@ -114,14 +118,14 @@ export default function Upload() {
               <svg viewBox="0 0 22 22" fill="none" className="w-5 h-5">
                 <path
                   d="M11 14V4M7 8l4-4 4 4"
-                  stroke="#534AB7"
+                  stroke="currentColor"
                   strokeWidth="1.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <path
                   d="M4 16v1a2 2 0 002 2h10a2 2 0 002-2v-1"
-                  stroke="#534AB7"
+                  stroke="currentColor"
                   strokeWidth="1.5"
                   strokeLinecap="round"
                 />
@@ -143,8 +147,8 @@ export default function Upload() {
         <div className="flex items-center gap-3 border border-primary-200 bg-primary-50 rounded-2xl p-4 mb-4">
           <div className="w-10 h-10 bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0">
             <svg viewBox="0 0 20 20" fill="none" className="w-5 h-5">
-              <rect x="3" y="1" width="14" height="18" rx="2" stroke="#534AB7" strokeWidth="1.4" />
-              <path d="M7 6h6M7 10h4" stroke="#534AB7" strokeWidth="1.4" strokeLinecap="round" />
+              <rect x="3" y="1" width="14" height="18" rx="2" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M7 6h6M7 10h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
             </svg>
           </div>
           <div className="flex-1 min-w-0">
@@ -153,7 +157,12 @@ export default function Upload() {
               {extracting ? 'Extracting text…' : `${notes.length} characters extracted ✓`}
             </p>
           </div>
-          <button onClick={removePdf} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button
+            onClick={removePdf}
+            disabled={extracting || loading}
+            aria-label="Remove PDF"
+            className="text-gray-400 hover:text-gray-600 transition-colors"
+          >
             <svg viewBox="0 0 15 15" fill="none" className="w-4 h-4">
               <path
                 d="M3 3l9 9M12 3l-9 9"
@@ -175,6 +184,8 @@ export default function Upload() {
 
       {/* Textarea */}
       <textarea
+        aria-label="Notes"
+        disabled={loading || extracting}
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         placeholder="Paste your study notes here… or upload a PDF above and text will appear here automatically."
@@ -188,6 +199,8 @@ export default function Upload() {
           {subjects.map((s) => (
             <button
               key={s}
+              disabled={loading}
+              aria-pressed={subject === s}
               onClick={() => setSubject(s)}
               className={`px-3 py-1 rounded-full text-xs border transition-colors
                 ${
@@ -206,7 +219,7 @@ export default function Upload() {
       <div className="flex items-center gap-3 mt-5">
         <button
           onClick={generate}
-          disabled={loading || !notes.trim()}
+          disabled={loading || extracting || !notes.trim()}
           className="px-5 py-2.5 bg-primary-600 hover:bg-primary-800 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 flex items-center gap-2"
         >
           {loading ? (
@@ -215,12 +228,14 @@ export default function Upload() {
               {loadingMsg}
             </>
           ) : (
-            '⚡ Generate with AI'
+            'Create study set'
           )}
         </button>
         {pdfFile && (
           <button
             onClick={removePdf}
+            disabled={extracting || loading}
+            aria-label="Remove PDF"
             className="px-4 py-2.5 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
             Clear PDF

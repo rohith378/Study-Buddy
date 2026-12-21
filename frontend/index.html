@@ -1,9 +1,15 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Study Buddy</title>
+    <title>Study Buddy · My library</title>
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('sb_theme') === 'dark' ? 'dark' : 'light'
+      } catch {}
+    </script>
     <link rel="icon" href="/book.svg" />
   </head>
   <body>

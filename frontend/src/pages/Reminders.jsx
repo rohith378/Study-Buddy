@@ -57,7 +57,7 @@ export default function Reminders() {
             <Bell size={19} />
             Automatic reminders
             <input
-              className="ml-auto w-5 h-5 accent-indigo-600"
+              className="ml-auto w-5 h-5 accent-primary-600"
               type="checkbox"
               checked={form.enabled}
               onChange={(e) => update('enabled', e.target.checked)}

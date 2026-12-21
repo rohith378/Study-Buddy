@@ -1,0 +1,235 @@
+.sb-chat[open] {
+  display: flex;
+}
+.sb-chat {
+  margin: 0 0 0 auto;
+  width: min(455px, 100vw);
+  height: 100dvh;
+  max-width: 100%;
+  max-height: 100dvh;
+  flex-direction: column;
+  background: var(--paper);
+  padding: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  box-shadow: -10px 0 50px #10171018;
+}
+.sb-chat::backdrop {
+  background: #122a2045;
+  backdrop-filter: blur(2px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.sb-chat header,
+.sb-chat form,
+.sb-option,
+.sb-tag,
+.sb-result button,
+.sb-start button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sb-chat header {
+  background: var(--button);
+  color: white;
+  padding: 13px 17px;
+  font-size: 16px;
+  letter-spacing: -0.35px;
+}
+.sb-chat header span,
+.sb-chat header button,
+.sb-chat form button,
+.sb-option b {
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.sb-chat header span,
+.sb-chat header button:hover {
+  background: #ffffff26;
+}
+.sb-chat header button {
+  margin-left: auto;
+}
+.sb-log {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg);
+  padding: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  overflow-wrap: anywhere;
+}
+.sb-log > * + * {
+  margin-top: 14px;
+}
+.sb-mine {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  padding: 9px 14px;
+  color: white;
+  background: var(--button);
+  border-radius: 17px 17px 4px 17px;
+}
+.sb-reply {
+  padding: 16px;
+  background: var(--paper);
+  border-radius: 6px 18px 18px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 4px #18124005;
+}
+.sb-prose,
+.sb-result p {
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.sb-chat code {
+  color: var(--accent);
+  background: var(--pale);
+  border-radius: 5px;
+  padding: 1px 4px;
+  font-size: 0.92em;
+}
+.sb-chat pre {
+  overflow: auto;
+  background: #17271e;
+  color: white;
+  border-radius: 10px;
+  padding: 10px;
+}
+.sb-tag {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.25px;
+  text-transform: uppercase;
+  color: var(--accent);
+  gap: 7px;
+}
+.sb-chat h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.35px;
+  margin: 9px 0 15px;
+}
+.sb-option,
+.sb-start button {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+  background: var(--paper);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.sb-option span {
+  flex: 1;
+  min-width: 0;
+}
+.sb-option b {
+  width: 27px;
+  height: 27px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: var(--pale);
+  color: var(--accent);
+}
+.sb-option:enabled:hover,
+.sb-start button:hover {
+  border-color: var(--accent);
+  background: var(--pale);
+}
+.sb-option:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.sb-option.right {
+  border-color: #6ac6a3;
+  background: #eefbf6;
+  color: #08634c;
+}
+.sb-option.wrong {
+  border-color: #f2afa9;
+  background: #fff4f2;
+  color: #a03633;
+}
+.sb-option.right b {
+  background: #13825e;
+  color: white;
+}
+.sb-option.wrong b {
+  background: #c14d46;
+  color: white;
+}
+.sb-reveal,
+.sb-result button {
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--accent);
+  margin-top: 13px;
+  padding: 3px 0;
+}
+.sb-result {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.sb-result button {
+  margin-top: 4px;
+  gap: 5px;
+}
+.sb-chat form {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+}
+.sb-chat input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px 13px;
+  background: var(--bg);
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+.sb-chat form button {
+  background: var(--button);
+  color: white;
+  width: 39px;
+  height: 39px;
+}
+.sb-start {
+  padding: 15px 2px;
+}
+.sb-start h3 {
+  font-size: 21px;
+  margin-bottom: 4px;
+}
+.sb-start p,
+.sb-wait {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 18px;
+}
+.sb-start svg {
+  color: var(--accent);
+}
+
+.sb-chat header span {
+  background: #fefcf3;
+}
+.sb-chat input {
+  font-size: 16px;
+}
+.sb-chat form {
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}

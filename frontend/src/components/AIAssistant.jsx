@@ -1,6 +1,7 @@
+import './assistant.css'
 import { useState, useRef, useEffect } from 'react'
 import {
-  Sparkles,
+  MessageCircle,
   X,
   ArrowUp,
   Check,
@@ -135,19 +136,18 @@ export default function AIAssistant() {
     [loading, setLoading] = useState(false)
   const field = useRef(null),
     log = useRef(null),
-    launcher = useRef(null)
+    launcher = useRef(null),
+    dialog = useRef(null)
   const close = () => {
     toggle(false)
     launcher.current?.focus()
   }
   useEffect(() => {
     if (!open) return
-    const key = (e) => {
-      if (e.key === 'Escape') close()
-    }
-    document.addEventListener('keydown', key)
+    const panel = dialog.current
+    panel.showModal()
     if (window.matchMedia('(pointer:fine)').matches) field.current?.focus()
-    return () => document.removeEventListener('keydown', key)
+    return () => panel.close()
   }, [open])
   useEffect(() => {
     const box = log.current
@@ -186,11 +186,19 @@ export default function AIAssistant() {
   }
   return (
     <>
-      <style>{styles}</style>
-      <section hidden={!open} className="sb-chat" role="dialog" aria-label="Study Buddy AI">
+      <dialog
+        ref={dialog}
+        className="sb-chat"
+        aria-label="Study Buddy AI"
+        onCancel={close}
+        onClick={(e) => {
+          if (e.target === dialog.current && e.clientX < dialog.current.getBoundingClientRect().left)
+            close()
+        }}
+      >
         <header>
           <span>
-            <Sparkles size={19} />
+            <img src="/book.svg" alt="" width="30" />
           </span>
           <strong>Study Buddy AI</strong>
           <button aria-label="Close chat" onClick={close}>
@@ -234,14 +242,14 @@ export default function AIAssistant() {
             value={input}
             maxLength={3000}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask a follow-up…"
+            placeholder={messages.length ? 'Ask a follow-up…' : 'Ask about your notes…'}
             aria-label="Message"
           />
           <button disabled={loading || !input.trim()} aria-label="Send message">
             <ArrowUp size={19} />
           </button>
         </form>
-      </section>
+      </dialog>
       <button
         className="sb-launch"
         title="AI Assistant"
@@ -250,44 +258,8 @@ export default function AIAssistant() {
         onClick={() => toggle(!open)}
         ref={launcher}
       >
-        {open ? <X /> : <Sparkles />}
+        <MessageCircle />
       </button>
     </>
   )
 }
-
-const styles = `
-.sb-chat,.sb-launch{--violet:#5541ce;position:fixed;right:18px;z-index:60;font-family:inherit}
-.sb-launch{bottom:16px;border-radius:50%;background:var(--violet);width:50px;height:50px;color:white;display:grid;place-items:center;box-shadow:0 6px 20px #30208038}
-.sb-chat:not([hidden]){display:flex}
-.sb-chat{bottom:82px;width:min(414px,calc(100vw - 36px));height:min(628px,calc(100dvh - 104px));flex-direction:column;background:white;border:1px solid #e1def2;border-radius:22px;overflow:hidden;box-shadow:0 18px 65px #20195529,0 3px 9px #17123b0a;color:#22233d;font-size:14px;line-height:1.5}
-.sb-chat header,.sb-chat form,.sb-option,.sb-tag,.sb-result button,.sb-start button{display:flex;align-items:center;gap:10px}
-.sb-chat header{background:linear-gradient(110deg,#4836bd,#6a52df);color:white;padding:13px 17px;font-size:16px;letter-spacing:-.35px}
-.sb-chat header span,.sb-chat header button,.sb-chat form button,.sb-option b{display:grid;place-items:center;border-radius:11px;width:34px;height:34px;flex:none}
-.sb-chat header span,.sb-chat header button:hover{background:#ffffff26}
-.sb-chat header button{margin-left:auto}
-.sb-log{position:relative;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;background:#f7f8fd;padding:16px;scrollbar-width:thin;scrollbar-color:#dad9ed transparent;overflow-wrap:anywhere}
-.sb-log>*+*{margin-top:14px}
-.sb-mine{width:fit-content;max-width:90%;margin-left:auto;padding:9px 14px;color:white;background:var(--violet);border-radius:17px 17px 4px 17px}
-.sb-reply{padding:16px;background:white;border-radius:6px 18px 18px;border:1px solid #e7e7f3;box-shadow:0 2px 4px #18124005}
-.sb-prose,.sb-result p{white-space:pre-wrap;line-height:1.7}
-.sb-chat code{color:#4836ac;background:#efecff;border-radius:5px;padding:1px 4px;font-size:.92em}
-.sb-chat pre{overflow:auto;background:#24233e;color:white;border-radius:10px;padding:10px}
-.sb-tag{font-size:11px;font-weight:750;letter-spacing:1.25px;text-transform:uppercase;color:var(--violet);gap:7px}
-.sb-chat h3{font-size:16px;line-height:1.4;font-weight:700;letter-spacing:-.35px;margin:9px 0 15px}
-.sb-option,.sb-start button{width:100%;margin-top:8px;padding:10px 11px;border-radius:12px;border:1px solid #e1e3ee;text-align:left;background:white;font-size:13.5px;line-height:1.45}
-.sb-option span{flex:1;min-width:0}
-.sb-option b{width:27px;height:27px;border-radius:8px;font-size:12px;background:#f1f0fa;color:#5347ad}
-.sb-option:enabled:hover,.sb-start button:hover{border-color:#9487e6;background:#f7f6ff}
-.sb-option:disabled{opacity:1;cursor:default}
-.sb-option.right{border-color:#6ac6a3;background:#eefbf6;color:#08634c}
-.sb-option.wrong{border-color:#f2afa9;background:#fff4f2;color:#a03633}
-.sb-option.right b{background:#13825e;color:white}.sb-option.wrong b{background:#c14d46;color:white}
-.sb-reveal,.sb-result button{font-weight:650;font-size:13px;color:var(--violet);margin-top:13px;padding:3px 0}
-.sb-result{margin-top:12px;font-size:13px}.sb-result button{margin-top:4px;gap:5px}
-.sb-chat form{padding:12px 14px;border-top:1px solid #ececf4}
-.sb-chat input{min-width:0;flex:1;padding:10px 13px;background:#f6f7fb;border-radius:13px;border:1px solid #e6e7ef}
-.sb-chat form button{background:var(--violet);color:white;width:39px;height:39px}
-.sb-start{padding:15px 2px}.sb-start h3{font-size:21px;margin-bottom:4px}.sb-start p,.sb-wait{font-size:13px;color:#656b85;margin-bottom:18px}.sb-start svg{color:var(--violet)}
-@media(max-width:500px),(max-height:510px){.sb-chat{bottom:8px;right:8px;width:min(414px,calc(100vw - 16px));height:calc(100dvh - 16px);border-radius:17px}.sb-launch[aria-expanded=true]{display:none}.sb-log{padding:12px}.sb-reply{padding:13px}.sb-chat input{font-size:16px}}
-`

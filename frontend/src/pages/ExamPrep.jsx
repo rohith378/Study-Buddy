@@ -11,8 +11,8 @@ async function exportAnswersToPDF(topic, type, questions) {
   const margin = 18
   const maxWidth = pageWidth - margin * 2
   let y = 20
-  const colors = { '2marks': [83, 74, 183], '5marks': [133, 79, 11], '10marks': [15, 110, 86] }
-  const hc = colors[type] || [83, 74, 183]
+  const colors = { '2marks': [9, 84, 56], '5marks': [133, 79, 11], '10marks': [15, 110, 86] }
+  const hc = colors[type] || [9, 84, 56]
   const typeLabel = { '2marks': '2 Mark', '5marks': '5 Mark', '10marks': '10 Mark' }[type]
 
   const write = (text, size, bold, color) => {
@@ -103,16 +103,16 @@ const tabStyles = {
     btn: 'bg-primary-600 hover:bg-primary-800',
   },
   amber: {
-    active: 'bg-amber-500 text-white',
+    active: 'bg-amber-700 text-white',
     badge: 'bg-amber-50 text-amber-800',
     border: 'border-amber-400',
-    btn: 'bg-amber-500 hover:bg-amber-700',
+    btn: 'bg-amber-700 hover:bg-amber-700',
   },
   emerald: {
-    active: 'bg-emerald-600 text-white',
+    active: 'bg-emerald-700 text-white',
     badge: 'bg-emerald-50 text-emerald-800',
     border: 'border-emerald-400',
-    btn: 'bg-emerald-600 hover:bg-emerald-800',
+    btn: 'bg-emerald-700 hover:bg-emerald-800',
   },
 }
 
@@ -137,7 +137,8 @@ export default function ExamPrep() {
   const isLoading = loading[activeTab]
 
   const handleFile = async (file) => {
-    if (file?.size > 20 * 1024 * 1024) return notify('Select a PDF up to 20 MB.')
+    if (extracting || !file) return
+    if (file.size > 20 * 1024 * 1024) return notify('Select a PDF up to 20 MB.')
     if (!file || file.type !== 'application/pdf') {
       notify('Please upload a PDF file.')
       return
@@ -241,7 +242,7 @@ export default function ExamPrep() {
         <div className="mb-6">
           <h1 className="font-display text-xl font-semibold">Exam Prep</h1>
           <p className="text-sm text-gray-400 mt-1">
-            Upload your college question bank PDF — AI generates answers sorted by marks (2M, 5M, 10M).
+            Add your question bank to generate 2, 5 and 10 mark answers with AI.
           </p>
         </div>
 
@@ -259,7 +260,7 @@ export default function ExamPrep() {
           <input
             type="file"
             accept=".pdf"
-            className="hidden"
+            className="sr-only"
             onChange={(e) => handleFile(e.target.files[0])}
           />
           <div className="w-14 h-14 bg-primary-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -269,14 +270,14 @@ export default function ExamPrep() {
               <svg viewBox="0 0 24 24" fill="none" className="w-7 h-7">
                 <path
                   d="M12 15V3M8 7l4-4 4 4"
-                  stroke="#534AB7"
+                  stroke="currentColor"
                   strokeWidth="1.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <path
                   d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"
-                  stroke="#534AB7"
+                  stroke="currentColor"
                   strokeWidth="1.6"
                   strokeLinecap="round"
                 />
@@ -301,7 +302,7 @@ export default function ExamPrep() {
 
         {extractError && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
-            <p className="text-sm text-red-600 font-medium mb-1">⚠️ PDF extraction failed</p>
+            <p className="text-sm text-red-600 font-medium mb-1">PDF extraction failed</p>
             <p className="text-xs text-red-500">{extractError}</p>
           </div>
         )}
@@ -315,6 +316,8 @@ export default function ExamPrep() {
 
         {/* Textarea — draft only, nothing sent until Confirm */}
         <textarea
+          aria-label="Question bank"
+          disabled={extracting}
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder={`Paste your question bank text here…\n\nExample:\n1. Define Computer Networks? 2M\n2. Explain OSI Model in detail. 10M\n3. What is packet switching? 5M`}
@@ -396,9 +399,7 @@ export default function ExamPrep() {
       {/* Generate prompt */}
       {!result && !isLoading && (
         <div className={`border-2 border-dashed ${style.border} rounded-2xl p-10 text-center mb-4`}>
-          <p className="text-2xl mb-3">
-            {tab.key === '2marks' ? '📝' : tab.key === '5marks' ? '📋' : '📄'}
-          </p>
+          <img src="/owl.svg" width="78" alt="" className="mx-auto mb-4" />
           <p className="text-base font-medium text-gray-700 mb-1">{tab.label} Answers</p>
           <p className="text-sm text-gray-400 mb-5">
             {tab.desc} — AI will extract all {tab.label} questions and write answers
@@ -407,7 +408,7 @@ export default function ExamPrep() {
             onClick={() => generate(activeTab)}
             className={`px-6 py-2.5 ${style.btn} text-white text-sm font-medium rounded-lg transition-colors`}
           >
-            ⚡ Generate {tab.label} Answers
+            Generate {tab.label} Answers
           </button>
         </div>
       )}

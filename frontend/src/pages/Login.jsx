@@ -1,121 +1,112 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { BookStack } from '../components/Cover'
+import { Brand, ThemeSwitch } from '../components/Controls'
 import api from '../utils/api'
 
 export default function Login() {
-  const [isRegister, setIsRegister] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [register, setRegister] = useState(false)
+  const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { login } = useAuth()
+  const { login, user } = useAuth()
   const navigate = useNavigate()
+  if (user) return <Navigate to="/" replace />
 
-  const handle = (e) => setForm({ ...form, [e.target.name]: e.target.value })
-
-  const submit = async (e) => {
+  async function submit(e) {
     e.preventDefault()
+    if (loading) return
     setError('')
     setLoading(true)
     try {
-      const { data } = await api.post(isRegister ? '/auth/register' : '/auth/login', form)
+      const form = Object.fromEntries(new FormData(e.currentTarget))
+      const { data } = await api.post(register ? '/auth/register' : '/auth/login', form)
       login(data.user, data.token)
-      navigate('/')
+      navigate('/', { replace: true })
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong')
+      setError(err.response?.data?.message || 'Couldn’t connect. Please try again.')
     } finally {
       setLoading(false)
     }
   }
-
   return (
-    <div className="welcome min-h-screen bg-surface flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        {/* Logo */}
-        <div className="flex items-center gap-3 mb-8 justify-center">
-          <div className="w-10 h-10 rounded-xl bg-primary-50 flex items-center justify-center">
-            <svg viewBox="0 0 16 16" fill="none" className="w-5 h-5">
-              <rect x="2" y="2" width="12" height="12" rx="3" fill="#534AB7" />
-              <path d="M5 6h6M5 9h4" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" />
-            </svg>
-          </div>
-          <span className="font-display text-xl font-semibold">Study Buddy</span>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-gray-100 p-6">
-          <h1 className="font-display text-lg font-semibold mb-1">
-            {isRegister ? 'Create account' : 'Welcome back'}
-          </h1>
-          <p className="text-sm text-gray-400 mb-5">
-            {isRegister ? 'Start studying smarter today' : 'Sign in to your account'}
-          </p>
-
-          {error && (
-            <div className="bg-red-50 text-red-600 text-sm px-3 py-2 rounded-lg mb-4">{error}</div>
+    <div className="welcome">
+      <header>
+        <Brand />
+        <ThemeSwitch />
+      </header>
+      <div className="welcome-body">
+        <section className="showcase">
+          <BookStack />
+          <h2>A shelf of your own.</h2>
+          <p>Turn your notes into summaries, quizzes and flashcards.</p>
+        </section>
+        <form className="sign-in" onSubmit={submit}>
+          <h1>{register ? 'Create account' : 'Welcome back'}</h1>
+          <p>{register ? 'Start building your study library.' : 'Sign in to open your library.'}</p>
+          {register && (
+            <label className="field">
+              Full name
+              <input name="name" autoComplete="name" placeholder="Your name" maxLength={80} required />
+            </label>
           )}
-
-          <form onSubmit={submit} className="space-y-3">
-            {isRegister && (
-              <div>
-                <label className="text-xs text-gray-500 mb-1 block">Full name</label>
-                <input
-                  name="name"
-                  value={form.name}
-                  onChange={handle}
-                  placeholder="Ravi Shankar"
-                  required
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400"
-                />
-              </div>
-            )}
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Email</label>
-              <input
-                type="email"
-                name="email"
-                value={form.email}
-                onChange={handle}
-                placeholder="you@college.edu"
-                required
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Password</label>
-              <input
-                minLength={isRegister ? 8 : 1}
-                autoComplete={isRegister ? 'new-password' : 'current-password'}
-                type="password"
-                name="password"
-                value={form.password}
-                onChange={handle}
-                placeholder="••••••••"
-                required
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400"
-              />
-            </div>
+          <label className="field">
+            Email
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              placeholder="you@college.edu"
+              required
+            />
+          </label>
+          <label className="field" htmlFor="password">
+            Password
+          </label>
+          <div className="password">
+            <input
+              id="password"
+              name="password"
+              type={show ? 'text' : 'password'}
+              autoComplete={register ? 'new-password' : 'current-password'}
+              minLength={register ? 8 : 1}
+              placeholder={register ? 'At least 8 characters' : 'Enter your password'}
+              required
+            />
             <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 bg-primary-600 hover:bg-primary-800 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-60 mt-1"
+              type="button"
+              onClick={() => setShow(!show)}
+              aria-label={show ? 'Hide password' : 'Show password'}
             >
-              {loading ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
+              {show ? <EyeOff size={19} /> : <Eye size={19} />}
             </button>
-          </form>
-
-          <p className="text-center text-sm text-gray-400 mt-4">
-            {isRegister ? 'Already have an account? ' : "Don't have an account? "}
+          </div>
+          {error && (
+            <p role="alert" className="danger">
+              {error}
+            </p>
+          )}
+          <button className="action" disabled={loading}>
+            {loading ? 'Please wait…' : register ? 'Create account' : 'Sign in'} <ArrowRight size={19} />
+          </button>
+          <p>
+            {register ? 'Already have an account? ' : 'New to Study Buddy? '}
             <button
+              type="button"
+              className="link"
+              disabled={loading}
               onClick={() => {
-                setIsRegister(!isRegister)
+                setRegister(!register)
                 setError('')
+                setShow(false)
               }}
-              className="text-primary-600 hover:underline font-medium"
             >
-              {isRegister ? 'Sign in' : 'Sign up'}
+              {register ? 'Sign in' : 'Sign up'}
             </button>
           </p>
-        </div>
+        </form>
       </div>
     </div>
   )
