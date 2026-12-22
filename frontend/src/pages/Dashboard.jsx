@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Bookmark,
+  BookOpen,
   Plus,
   ArrowRight,
   ArrowDownWideNarrow,
@@ -24,11 +25,35 @@ const tabs = [
   ['saved', 'Saved'],
 ]
 
-function Book({ note, number }) {
+function Book({ note, number, layout }) {
+  const detailed = layout !== 'collection'
   const { shelf, toggleSave, remove } = useLibrary()
   const saved = shelf.saved.includes(note._id)
   const points = note.summary?.length || 0
   const cards = note.flashcards.length
+  const questions = note.quiz.length
+  const last = note.attempts?.at(-1)
+  const menu = (
+    <Menu className="book-menu" label={'Options for ' + note.topic} trigger={<EllipsisVertical />}>
+      <button onClick={() => toggleSave(note._id)}>
+        <Bookmark fill={saved ? 'currentColor' : 'none'} />
+        {saved ? 'Remove from Saved' : 'Save topic'}
+      </button>
+      <Link to={'/quiz/' + note._id}>
+        <ListChecks />
+        Take quiz
+      </Link>
+      <Link to={'/flashcards/' + note._id}>
+        <Layers />
+        Flashcards
+      </Link>
+      <hr />
+      <button className="danger" onClick={() => remove(note)}>
+        <Trash2 />
+        Delete topic
+      </button>
+    </Menu>
+  )
   return (
     <article className="volume">
       <Link to={'/summary/' + note._id} aria-label={'Read ' + note.topic}>
@@ -39,31 +64,53 @@ function Book({ note, number }) {
           </span>
         )}
       </Link>
-      <footer>
-        <span>
-          {points} {points === 1 ? 'point' : 'points'} <em>·</em> {cards}{' '}
-          {cards === 1 ? 'card' : 'cards'}
-        </span>
-        <Menu className="book-menu" label={'Options for ' + note.topic} trigger={<EllipsisVertical />}>
-          <button onClick={() => toggleSave(note._id)}>
-            <Bookmark fill={saved ? 'currentColor' : 'none'} />
-            {saved ? 'Remove from Saved' : 'Save topic'}
-          </button>
+      {detailed ? (
+        <div className="book-details">
+          <p className="book-subject">{note.subject}</p>
+          <h2 title={note.topic}>{note.topic}</h2>
+          {layout === 'solo' && note.summary?.[0] && <p className="excerpt">{note.summary[0]}</p>}
+          <div className="book-links">
+            <Link className="action" to={'/summary/' + note._id}>
+              <BookOpen size={18} /> Read summary
+            </Link>
+            {menu}
+          </div>
+        </div>
+      ) : (
+        <footer>
+          <span>
+            {points} {points === 1 ? 'point' : 'points'} <em>·</em> {cards}{' '}
+            {cards === 1 ? 'card' : 'cards'}
+          </span>
+          {menu}
+        </footer>
+      )}
+      {detailed && (
+        <div className="book-practice">
           <Link to={'/quiz/' + note._id}>
             <ListChecks />
-            Take quiz
+            <span>
+              Take quiz
+              <small>
+                {last
+                  ? 'Last score ' + last.score + '/' + last.total
+                  : questions + (questions === 1 ? ' question' : ' questions')}
+              </small>
+            </span>
+            <ArrowRight size={18} />
           </Link>
           <Link to={'/flashcards/' + note._id}>
             <Layers />
-            Flashcards
+            <span>
+              Flashcards
+              <small>
+                {note.mastered?.length || 0} of {cards} mastered
+              </small>
+            </span>
+            <ArrowRight size={18} />
           </Link>
-          <hr />
-          <button className="danger" onClick={() => remove(note)}>
-            <Trash2 />
-            Delete topic
-          </button>
-        </Menu>
-      </footer>
+        </div>
+      )}
     </article>
   )
 }
@@ -82,7 +129,9 @@ export default function Dashboard() {
     )
   const items = shelfItems(notes, tab, order, shelf)
   const numbers = new Map(notes.map((n, i) => [n._id, notes.length - i]))
-  const next = due[0]
+  const visible = new Set(items.map((note) => note._id))
+  const next = due.find(({ note }) => visible.has(note._id))
+  const layout = items.length === 1 ? 'solo' : items.length === 2 ? 'pair' : 'collection'
   return (
     <div className="library">
       <header className="shelf-heading">
@@ -127,9 +176,9 @@ export default function Dashboard() {
             </Menu>
           </div>
           {items.length ? (
-            <section className="shelves" aria-label="Topics">
+            <section className={'shelves ' + layout} aria-label="Topics">
               {items.map((note) => (
-                <Book note={note} number={numbers.get(note._id)} key={note._id} />
+                <Book note={note} number={numbers.get(note._id)} key={note._id} layout={layout} />
               ))}
             </section>
           ) : (
@@ -138,7 +187,7 @@ export default function Dashboard() {
               <h2>{tab === 'saved' ? 'Keep your favourites here' : 'Pick up where you left off'}</h2>
               <p>
                 {tab === 'saved'
-                  ? 'Open the menu below a book and choose Save topic.'
+                  ? 'Open a book’s menu and choose Save topic.'
                   : 'Topics you open on this device will appear here.'}
               </p>
               <button className="link" onClick={() => setTab('all')}>
@@ -146,21 +195,26 @@ export default function Dashboard() {
               </button>
             </div>
           )}
-          <section className="review-strip">
-            <img src="/owl.svg" alt="" />
-            <div>
-              <h2>
-                {next
-                  ? next.count + (next.count === 1 ? ' flashcard due' : ' flashcards due')
-                  : 'You’re all caught up'}
-              </h2>
-              <p>{next ? next.note.topic : 'No flashcards due. Try a practice quiz.'}</p>
-            </div>
-            <Link className="action" to={next ? '/flashcards/' + next.note._id + '?due=1' : '/quiz'}>
-              {next ? 'Start review' : 'Take quiz'}
-              <ArrowRight />
-            </Link>
-          </section>
+          {items.length > 0 && (
+            <section className="review-strip">
+              <img src="/owl.svg" alt="" />
+              <div>
+                <h2>
+                  {next
+                    ? next.count + (next.count === 1 ? ' flashcard due' : ' flashcards due')
+                    : 'You’re all caught up'}
+                </h2>
+                <p>{next ? next.note.topic : 'No flashcards due. See your study activity.'}</p>
+              </div>
+              <Link
+                className="action"
+                to={next ? '/flashcards/' + next.note._id + '?due=1' : '/progress'}
+              >
+                {next ? 'Start review' : 'View progress'}
+                <ArrowRight />
+              </Link>
+            </section>
+          )}
         </>
       ) : (
         <section className="first-book">
