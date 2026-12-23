@@ -8,7 +8,14 @@ const { tick } = require('./reminders')
 const { checkGroq } = require('./ai')
 app.disable('x-powered-by')
 if (process.env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS))
-app.use(require('cors')({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' }))
+const frontendOrigin = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '')
+const allowedOrigins = new Set([frontendOrigin])
+// Keep both live addresses working without granting them access to local or preview APIs.
+if (process.env.RENDER_EXTERNAL_HOSTNAME === 'study-buddy-iw16.onrender.com') {
+  allowedOrigins.add('https://study-ai-buddy01.vercel.app')
+  allowedOrigins.add('https://mystudybuddyai.vercel.app')
+}
+app.use(require('cors')({ origin: [...allowedOrigins] }))
 app.use(express.json({ limit: '1mb' }))
 app.use(
   '/api/auth',
